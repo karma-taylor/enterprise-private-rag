@@ -1,0 +1,34 @@
+# 可插拔领域词典与字段映射（默认不加载；按企业/行业按需配置，与核心检索引擎解耦）
+schema_name: public_compliance_and_engineering_example
+version: "1.0"
+
+query_aliases:
+  核准备案条例: "企业投资项目核准和备案管理条例"
+  核准备案办法: "企业投资项目核准和备案管理办法"
+  招投标法: "招标投标法"
+
+field_aliases:
+  approval_authority:
+    - 核准机关
+    - 备案机关
+    - 审批部门
+  time_limit:
+    - 办理时限
+    - 工作日
+    - 有效期
+    - 期限
+  budget_limit:
+    - 预算上限
+    - 限额
+    - 报销标准
+    - 住宿标准
+  document_code:
+    - 发文字号
+    - 文号
+    - 编号
+    - 令号
+
+identifier_patterns:
+  - '(?:[〔【\[]\s*20\d{2}\s*[〕】\]]\s*\d{1,5}\s*号)'
+  - '(?:第\s*[0-9一二三四五六七八九十百]+\s*号令)'
+  - '(?:[A-Z]{2,8}-\d{4}-\d{2,6})'

@@ -1,0 +1,100 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: enterprise-rag-postgres
+    environment:
+      POSTGRES_DB: enterprise_rag
+      POSTGRES_USER: rag_user
+      POSTGRES_PASSWORD: rag_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag_user -d enterprise_rag"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: enterprise-rag-redis
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    container_name: enterprise-rag-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      SECRET_KEY: ${SECRET_KEY:-enterprise-private-rag-compose-secret-key-32chars!}
+      STORAGE_BACKEND: postgres
+      DATABASE_URL: postgresql://rag_user:rag_password@postgres:5432/enterprise_rag
+      REDIS_URL: redis://redis:6379/0
+      ASYNC_INGEST_ENABLED: "true"
+      SOURCE_STORAGE_DIR: /app/data/sources
+      RETRIEVAL_MODE: ${RETRIEVAL_MODE:-hybrid}
+      EMBEDDING_BACKEND: ${EMBEDDING_BACKEND:-local}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-m3}
+      RERANKER_BACKEND: ${RERANKER_BACKEND:-local}
+      RERANKER_MODEL: ${RERANKER_MODEL:-BAAI/bge-reranker-v2-m3}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai_compatible}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
+      EXTERNAL_LLM_APPROVED: ${EXTERNAL_LLM_APPROVED:-false}
+    ports:
+      - "8000:8000"
+    volumes:
+      - rag_sources:/app/data/sources
+      - hf_cache:/root/.cache/huggingface
+
+  worker:
+    build: .
+    container_name: enterprise-rag-worker
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-enterprise-private-rag-compose-secret-key-32chars!}
+      STORAGE_BACKEND: postgres
+      DATABASE_URL: postgresql://rag_user:rag_password@postgres:5432/enterprise_rag
+      REDIS_URL: redis://redis:6379/0
+      ASYNC_INGEST_ENABLED: "true"
+      SOURCE_STORAGE_DIR: /app/data/sources
+      EMBEDDING_BACKEND: ${EMBEDDING_BACKEND:-local}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-m3}
+      RERANKER_BACKEND: ${RERANKER_BACKEND:-local}
+      RERANKER_MODEL: ${RERANKER_MODEL:-BAAI/bge-reranker-v2-m3}
+    volumes:
+      - rag_sources:/app/data/sources
+      - hf_cache:/root/.cache/huggingface
+
+  # Optional on-premise private LLM profile: `docker compose --profile local-llm up -d`
+  ollama:
+    image: ollama/ollama:latest
+    container_name: enterprise-rag-ollama
+    profiles: ["local-llm"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
+volumes:
+  pg_data:
+  rag_sources:
+  hf_cache:
+  ollama_data:

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enterprise Private RAG · 企业私有化知识问答工作台</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">EP</div>
+        <div>
+          <div class="brand-title">Enterprise RAG</div>
+          <div class="brand-sub">内网私有化可信问答</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-btn active" data-tab="qa">智能问答与溯源</button>
+        <button class="nav-btn" data-tab="docs">知识库与异步入库</button>
+        <button class="nav-btn" data-tab="audit">权限撤权与审计</button>
+      </nav>
+
+      <div class="auth-card" id="authCard">
+        <div id="loginBox">
+          <div class="section-label">身份登录（Local / OIDC）</div>
+          <input id="loginUser" type="text" placeholder="工号（如 admin / eng_alice）" value="admin" />
+          <input id="loginPass" type="password" placeholder="密码" value="DemoPass!2026" />
+          <button class="btn-primary full" id="btnLogin">登录工作台</button>
+          <div class="quick-accounts">
+            <span>演示快捷切换：</span>
+            <button class="chip" data-quick="admin">管理员</button>
+            <button class="chip" data-quick="eng_alice">工程部员工</button>
+            <button class="chip" data-quick="fin_bob">财务经理</button>
+          </div>
+          <div class="hint" id="loginMsg"></div>
+        </div>
+
+        <div id="profileBox" class="hidden">
+          <div class="section-label">当前已鉴权身份</div>
+          <div class="profile-name" id="profName"></div>
+          <div class="profile-meta" id="profMeta"></div>
+          <div class="profile-tags" id="profTags"></div>
+          <button class="btn-secondary full" id="btnLogout">安全登出（吊销 JTI）</button>
+        </div>
+      </div>
+
+      <div class="sys-status" id="sysStatus">正在检查服务健康状态…</div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Tab 1: QA & X-Ray -->
+      <section class="tab-panel active" id="tab-qa">
+        <header class="panel-header">
+          <div>
+            <h1>制度与合规知识问答</h1>
+            <p class="subtitle">前置 ACL 过滤 · 三路混合召回 + 无截断重排 · 表格行级闭包 · 服务端原文逐字核验</p>
+          </div>
+          <div class="header-controls">
+            <label class="toggle"><input type="checkbox" id="chkXray" checked /> 检索轨迹 X-Ray</label>
+            <label class="toggle"><input type="checkbox" id="chkSuperseded" /> 含历史替代版本</label>
+          </div>
+        </header>
+
+        <div class="chat-feed" id="chatFeed">
+          <div class="empty-state">
+            <div class="empty-title">请先登录并输入问题</div>
+            <p>点击任意回答中的引文徽章，右侧将展开原件片段并高亮逐字核验的精确位置（支持段落与表格行级定位）。</p>
+          </div>
+        </div>
+
+        <form class="ask-bar" id="askForm">
+          <input id="questionInput" type="text" placeholder="输入制度、条款编号、表格标准或跨版本对比问题…" autocomplete="off" />
+          <button type="submit" class="btn-primary" id="btnAsk">检索并核验作答</button>
+        </form>
+      </section>
+
+      <!-- Tab 2: Documents & Async Jobs -->
+      <section class="tab-panel" id="tab-docs">
+        <header class="panel-header">
+          <div>
+            <h1>文档管理与异步入库流水线</h1>
+            <p class="subtitle">支持 DOCX（含行级表格定位）与 PDF（表格+文本）；支持五维 ABAC 权限与版本作废切换</p>
+          </div>
+          <button class="btn-secondary" id="btnRefreshDocs">刷新列表</button>
+        </header>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>上传新文档（管理员）</h3>
+            <form id="uploadForm" class="stack-form">
+              <input type="file" id="upFile" accept=".pdf,.docx" required />
+              <div class="row-2">
+                <input type="text" id="upPolicyId" placeholder="制度编号（如 POL-2026-01）" required />
+                <input type="date" id="upEffDate" value="2026-01-01" required />
+              </div>
+              <input type="text" id="upPolicyName" placeholder="制度名称" required />
+              <div class="row-2">
+                <input type="text" id="upDepts" placeholder="可见部门（逗号分隔，空=全员）" />
+                <input type="text" id="upProjects" placeholder="可见项目（逗号分隔，空=全员）" />
+              </div>
+              <label class="toggle"><input type="checkbox" id="upSupersede" /> 自动将同编号更早版本标记为 superseded</label>
+              <button type="submit" class="btn-primary">提交入库</button>
+              <div class="hint" id="uploadMsg"></div>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>异步入库任务（Ingest Jobs）</h3>
+            <div id="jobsList" class="list-box">暂无任务</div>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <h3>已入库文档与版本生命周期</h3>
+          <div id="docsTable" class="list-box">暂无文档</div>
+        </div>
+      </section>
+
+      <!-- Tab 3: Users Revocation & Audit -->
+      <section class="tab-panel" id="tab-audit">
+        <header class="panel-header">
+          <div>
+            <h1>用户实时撤权与不可篡改审计</h1>
+            <p class="subtitle">管理员一键强制吊销员工存量 Token（Redis + DB 双校验），全链路记录检索、拒答与核验事件</p>
+          </div>
+          <button class="btn-secondary" id="btnRefreshAudit">刷新审计</button>
+        </header>
+
+        <div class="card">
+          <h3>企业用户与会话管控</h3>
+          <div id="usersList" class="list-box">请以管理员身份查看</div>
+        </div>
+
+        <div class="card mt-16">
+          <h3>最近安全与问答审计日志</h3>
+          <div id="auditList" class="list-box">请以管理员身份查看</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right Citation Highlight Drawer -->
+    <aside class="drawer hidden" id="citationDrawer">
+      <div class="drawer-header">
+        <div>
+          <div class="drawer-title" id="drawerTitle">原件溯源核验</div>
+          <div class="drawer-sub" id="drawerSub"></div>
+        </div>
+        <button class="btn-icon" id="btnCloseDrawer">✕</button>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+    </aside>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
