@@ -364,12 +364,17 @@ class QuestionService:
                 [parsed_output.core_conclusion.source_id, *(r.source_id for r in parsed_output.detailed_rules)]
             )
         )
-        # Also include paired table_header sources if any cited source is a table_row
+        # Also include paired same-document table_header sources if any cited source is a table_row
         for sid in list(cited_source_ids):
             c = chunk_map.get(sid)
             if c and c.chunk_type == "table_row" and c.table_id:
                 for cand in authorized_chunks:
-                    if cand.chunk_type == "table_header" and cand.table_id == c.table_id and cand.source_id not in cited_source_ids:
+                    if (
+                        cand.chunk_type == "table_header"
+                        and cand.document_id == c.document_id
+                        and cand.table_id == c.table_id
+                        and cand.source_id not in cited_source_ids
+                    ):
                         cited_source_ids.append(cand.source_id)
 
         sources = []

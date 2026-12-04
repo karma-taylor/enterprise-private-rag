@@ -30,8 +30,8 @@ REDIS_URL = os.getenv("TEST_REDIS_URL", "")
 
 @pytest.mark.skipif(not PG_URL, reason="Set TEST_POSTGRES_URL to run live PostgreSQL+pgvector integration tests")
 def test_postgres_pgvector_prefilter_acl_and_redis_queue(tmp_path: Path) -> None:
-    store = PostgresStore(PG_URL, embedding_dim=128)
-    embedder = DeterministicHashEmbedder(dim=128)
+    store = PostgresStore(PG_URL, embedding_dim=1024)
+    embedder = DeterministicHashEmbedder(dim=1024)
     reranker = LexicalFallbackReranker()
     tag = uuid4().hex[:8]
 

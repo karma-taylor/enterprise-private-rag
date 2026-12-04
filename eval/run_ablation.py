@@ -37,8 +37,8 @@ def _match_target(chunks: list[Any], item: dict[str, Any]) -> tuple[int | None, 
     forbidden_subs = item.get("forbidden_substrings") or []
 
     first_rank: int | None = None
-    matched_table_ids: set[str] = set()
-    present_header_table_ids = {c.table_id for c in chunks if c.chunk_type == "table_header" and c.table_id}
+    matched_table_keys: set[tuple[str, str]] = set()
+    present_header_keys = {(c.document_id, c.table_id) for c in chunks if c.chunk_type == "table_header" and c.table_id}
 
     for rank, chunk in enumerate(chunks, start=1):
         if expected_pid and chunk.policy_id != expected_pid:
@@ -49,7 +49,7 @@ def _match_target(chunks: list[Any], item: dict[str, Any]) -> tuple[int | None, 
             if first_rank is None:
                 first_rank = rank
             if chunk.chunk_type == "table_row" and chunk.table_id:
-                matched_table_ids.add(chunk.table_id)
+                matched_table_keys.add((chunk.document_id, chunk.table_id))
 
     # Also allow multi-chunk satisfaction for cross-version comparisons
     if first_rank is None and item.get("include_superseded"):
@@ -58,7 +58,7 @@ def _match_target(chunks: list[Any], item: dict[str, Any]) -> tuple[int | None, 
             first_rank = 1
 
     if item.get("requires_table_closure"):
-        closure_ok = bool(matched_table_ids) and matched_table_ids.issubset(present_header_table_ids)
+        closure_ok = bool(matched_table_keys) and matched_table_keys.issubset(present_header_keys)
     else:
         closure_ok = True
     return first_rank, closure_ok

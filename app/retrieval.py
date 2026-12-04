@@ -229,13 +229,14 @@ def score_exact(query: str, chunks: list[ChunkRecord], schema: DomainSchema, lim
     return scored[:limit]
 
 
-def _rerank_document_text(chunk: ChunkRecord, header_by_table: dict[str, ChunkRecord]) -> str:
-    """Format chunk for reranker; pair table_row with its table_header so columns are unambiguous."""
+def _rerank_document_text(chunk: ChunkRecord, header_by_table: dict[tuple[str, str], ChunkRecord]) -> str:
+    """Format chunk for reranker; pair table_row with its same-document table_header so columns are unambiguous."""
     parts = [f"文件：{chunk.policy_name}"]
     if chunk.section and chunk.section != "正文":
         parts.append(f"章节：{chunk.section}")
-    if chunk.chunk_type == "table_row" and chunk.table_id and chunk.table_id in header_by_table:
-        parts.append(f"表头：{header_by_table[chunk.table_id].text}")
+    key = (chunk.document_id, chunk.table_id) if chunk.table_id else None
+    if chunk.chunk_type == "table_row" and key is not None and key in header_by_table:
+        parts.append(f"表头：{header_by_table[key].text}")
     parts.append(chunk.text)
     return "\n".join(parts)
 
@@ -443,9 +444,9 @@ class HybridRetriever:
                 cid for cid in fused_ids if chunk_by_id[cid].metadata_status == "classified" and chunk_by_id[cid].access.allows(profile)
             ]
 
-        # Pre-index table_header chunks for table-aware reranking & closure
-        header_by_table: dict[str, ChunkRecord] = {
-            c.table_id: c for c in visible_chunks if c.chunk_type == "table_header" and c.table_id
+        # Pre-index table_header chunks scoped by (document_id, table_id) to prevent cross-document collision
+        header_by_table: dict[tuple[str, str], ChunkRecord] = {
+            (c.document_id, c.table_id): c for c in visible_chunks if c.chunk_type == "table_header" and c.table_id
         }
 
         # 5. Rerank stage (using calibrated reranker probability for thresholding, never RRF score!)
@@ -513,8 +514,9 @@ class HybridRetriever:
             extra_hits: list[RetrievalHit] = []
             for hit in list(selected_hits):
                 chunk = chunk_by_id[hit.source_id]
-                if chunk.chunk_type == "table_row" and chunk.table_id and chunk.table_id in header_by_table:
-                    header_chunk = header_by_table[chunk.table_id]
+                key = (chunk.document_id, chunk.table_id) if chunk.table_id else None
+                if chunk.chunk_type == "table_row" and key is not None and key in header_by_table:
+                    header_chunk = header_by_table[key]
                     if header_chunk.source_id not in selected_id_set:
                         # Final ACL verification before attaching closure chunk
                         if header_chunk.metadata_status == "classified" and header_chunk.access.allows(profile):

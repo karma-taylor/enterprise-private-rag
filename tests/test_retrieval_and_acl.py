@@ -166,11 +166,32 @@ def test_table_closure_and_domain_schema_plugin(tmp_path: Path) -> None:
         domain_schema=schema,
     )
 
+    # Add a second DOCX with identical table_id ("DOCX-T01") to verify closure stays scoped to same document
+    payload2 = _make_docx_bytes(
+        tmp_path,
+        "other_table",
+        ["其他文档表格。"],
+        table_rows=[
+            ["设备型号", "功率(kW)"],
+            ["INV-500", "500"],
+        ],
+    )
+    ingest.submit_document(
+        filename="other_table.docx",
+        payload=payload2,
+        policy_id="OTH-01",
+        policy_name="设备参数表",
+        effective_date=date(2026, 1, 1),
+    )
+
     chunks, hits, trace = retriever.search("一线城市住酒店上限是多少？", {"department": "研发部"}, top_k=1)
     assert any("住宿限额" in v for v in trace.query_variants)
     assert chunks[0].chunk_type == "table_row"
     assert "650" in chunks[0].text
-    # Table closure appends paired table_header without displacing primary row
+    # Table closure appends paired SAME-DOCUMENT table_header without displacing primary row
     assert len(trace.closure_added_ids) == 1
-    assert any(c.chunk_type == "table_header" and c.table_id == chunks[0].table_id for c in chunks)
+    header_chunks = [c for c in chunks if c.chunk_type == "table_header"]
+    assert len(header_chunks) == 1
+    assert header_chunks[0].document_id == chunks[0].document_id
+    assert header_chunks[0].table_id == chunks[0].table_id
     assert any(h.is_closure for h in hits)

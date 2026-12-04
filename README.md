@@ -18,6 +18,25 @@
 
 ---
 
+## 工作台实景展示（PostgreSQL + pgvector + Redis 实跑截图）
+
+### 1. 原文逐字核验高亮抽屉 + 表格行级定位 + X-Ray 检索轨迹
+点击任意结论中的引文徽章，右侧抽屉高亮展示精确命中的表格行与配对表头（`Table Closure`）、原件 SHA-256 摘要及重排得分：
+
+![原文核验与X-Ray检索轨迹](docs/screenshots/01_qa_citation_xray.png)
+
+### 2. SQL 前置 ACL 权限隔离与 Prompt Injection 防护
+工程部员工（`eng_alice`）查询财务内控部专属 500 万审批红线时，前置 ACL 过滤直接将财务文档排除在可见集之外（`NO_AUTHORIZED_EVIDENCE`，越权泄露 `0`）；指令覆盖/绕过权限请求由安全防线前置拦截：
+
+![前置ACL隔离与注入防护](docs/screenshots/02_acl_isolation_and_guard.png)
+
+### 3. 文档管理与 Redis 异步入库流水线
+支持官方公开 PDF（如国务院令第 673 号条例）与含复杂表格 DOCX 异步入库，展示 `Ingest Jobs` 状态、切片数、生效日期、版本状态与部门权限范围：
+
+![异步入库与文档权限管理](docs/screenshots/03_async_ingest_and_docs.png)
+
+---
+
 ## 公开高难语料消融评测摘要
 
 在 100% 公开可复现的 11 份结构化制度与合规文档、36 道覆盖 6 类企业难题的基准测试中（模型：`BAAI/bge-m3` + `BAAI/bge-reranker-v2-m3`，CPU 实测，详见 [EVALUATION_REPORT.md](EVALUATION_REPORT.md)），逐步叠加核心机制的实测对照如下：
